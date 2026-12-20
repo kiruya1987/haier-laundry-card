@@ -14,7 +14,7 @@ A Lovelace card for Haier washers and tumble dryers added through the [banto6/ha
 - 机门外圈进度环：洗衣机蓝色、干衣机橙色、冷风阶段浅蓝、完成后绿色
 - 滚筒动画：洗涤、漂洗有水，脱水高速转，烘干有暖光，暂停时动画停住
 - 玻璃上显示当前阶段，右上角状态标签
-- 信息框：程序、水温/转速（干衣机为温度/干燥程度）、预计完成时间、本次用水用电、提示信息
+- 信息框：程序、衣物重量、水温/转速（干衣机为温度/干燥程度）、预计完成时间、本次用水用电、提示信息
 - 洗衣机洗完会自动关机，卡片会一直显示"已完成 · 记得取出衣服"，直到开过筒门（最长 12 小时）
 - 干衣机没有可用的门传感器，完成状态保留 2 小时
 - 按钮：开机、启动、暂停/继续、关机（会取消程序的操作需要二次确认）
@@ -31,7 +31,7 @@ A Lovelace card for Haier washers and tumble dryers added through the [banto6/ha
 ### 手动安装
 
 1. 从 [Releases](https://github.com/kiruya1987/haier-laundry-card/releases/latest) 下载 `haier-laundry-card.js`，放到 `config/www/`
-2. **设置 → 仪表盘 → ⋮ → 资源**，添加 `/local/haier-laundry-card.js?v=0.2.0`，类型选 **JavaScript 模块**
+2. **设置 → 仪表盘 → ⋮ → 资源**，添加 `/local/haier-laundry-card.js?v=0.3.0`，类型选 **JavaScript 模块**
 3. 刷新浏览器
 
 ## 用法
@@ -81,7 +81,8 @@ entities:
 | `entities` | 单独覆盖某个实体 |
 | `accent` | 主色，例如 `"#4fb3ff"` |
 | `finish` | 机身颜色：`white`（默认）或 `graphite` |
-| `rows` | 信息框显示哪些行：`program`、`settings`、`time`、`usage`、`tip` |
+| `rows` | 信息框显示哪些行：`program`、`weight`、`settings`、`time`、`usage`、`tip` |
+| `weight_unit` | 衣物重量的单位，默认洗衣机显示"约 N kg"、干衣机显示"N 档" |
 | `controls` | `false` 隐藏按钮 |
 | `done_hold` | 完成状态保留多少分钟，默认洗衣机 720、干衣机 120 |
 | `device_id` | 点击机身时跳转到这个设备的页面；不填则打开阶段实体的详情 |
@@ -93,6 +94,7 @@ entities:
 - 进度：`已运行 ÷ (已运行 + 剩余)`，开始时间从 HA 历史记录里取（最近 14 小时）。干衣机自动烘干时剩余时间会往回跳，进度环会跟着退一点
 - 暂停：阶段在运行中且 `运行状态` 为"暂停"
 - 程序名：`统一程序设定`
+- 衣物重量：洗衣机用 `实测衣物重量`，称重完成后才有效（称重时会先跳到 5，卡片显示"称重中"）；干衣机用 `衣物重量`，实测是档位而不是公斤。机器关机后重量会清零，完成状态下显示的是完成那一刻的值（从历史记录取）
 
 ## 已知限制
 
@@ -107,7 +109,7 @@ entities:
 A washer / tumble-dryer card for Haier machines in the [banto6/haier](https://github.com/banto6/haier) integration. The card's text is in Chinese, as are the integration's entity states.
 
 - Display with a per-second countdown and percentage, a progress ring round the door, and a drum animation for each phase: water while washing, fast spin, warm glow while drying.
-- Info box with the programme, temperature and spin (dryer: temperature and dry level), finish time, water and energy used, and machine tips.
+- Info box with the programme, laundry weight, temperature and spin (dryer: temperature and dry level), finish time, water and energy used, and machine tips.
 - The washer powers itself off about a minute after a cycle ends. The card keeps showing "finished" until the door is opened, for up to 12 hours. The dryer keeps "finished" for 2 hours.
 - Buttons for power on, start, pause/resume and power off. Actions that cancel a cycle ask first.
 

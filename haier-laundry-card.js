@@ -5,7 +5,7 @@
  * inspired by spikey1965/ha-hon-appliance-card; no code or artwork taken from it.
  */
 (() => {
-  const CARD_VERSION = '0.2.0';
+  const CARD_VERSION = '0.3.0';
 
   // ---------- presets for the two machines ----------
   const PRESETS = {
@@ -29,7 +29,11 @@
         water: 'sensor.{p}_ben_ci_yong_shui_liang',
         energy: 'sensor.{p}_ben_ci_yong_dian_liang',
         cycles: 'sensor.{p}_lei_ji_xi_di_zhou_qi',
+        weight: 'sensor.{p}_shi_ce_yi_wu_zhong_liang',
       },
+      // weight is reported after weighing; during these stages it is a placeholder
+      weighStages: ['检测中', '称重', '重量提示'],
+      weightFormat: (v) => `约 ${v} kg`,
       idle: ['待机/未启动'],
       pre: ['预约运行中'],
       done: ['结束', '洗衣程序运行完烘干结束', '洗衣程序运行完抖散结束'],
@@ -79,7 +83,11 @@
         temp_level: 'select.{p}_wen_du_deng_ji',
         dry_level: 'select.{p}_gan_zao_cheng_du',
         mode: 'select.{p}_hong_gan_mo_shi',
+        weight: 'sensor.{p}_yi_wu_zhong_liang',
       },
+      // dryer reports a load level, not kilograms
+      weighStages: [],
+      weightFormat: (v) => `${v} 档`,
       idle: ['待机状态'],
       pre: ['预约运行'],
       done: ['程序结束'],
@@ -272,7 +280,7 @@
         accent: config.accent || preset.accent,
         controls: config.controls !== false,
         doneHold: config.done_hold ?? preset.doneHoldMinutes,
-        rows: config.rows || ['program', 'settings', 'time', 'usage', 'tip'],
+        rows: config.rows || ['program', 'weight', 'settings', 'time', 'usage', 'tip'],
       };
       this._p = preset;
       this._e = null;
@@ -354,7 +362,8 @@
       this._histAt = now;
       this._histBusy = true;
       const since = new Date(now - 14 * 3600 * 1000).toISOString();
-      const ids = [this._e.stage, this._p.doneHoldUntilDoor ? this._e.door : null].filter(Boolean).join(',');
+      const ids = [this._e.stage, this._p.doneHoldUntilDoor ? this._e.door : null, this._st('weight') ? this._e.weight : null]
+        .filter(Boolean).join(',');
       this._hass
         .callApi('GET', `history/period/${encodeURIComponent(since)}?filter_entity_id=${ids}&minimal_response&no_attributes`)
         .then((res) => { this._hist = this._parseHistory(res || []); })
@@ -364,7 +373,7 @@
 
     _parseHistory(res) {
       const p = this._p;
-      const out = { runStart: null, lastDone: null, doorOpenAfterDone: false };
+      const out = { runStart: null, lastDone: null, doorOpenAfterDone: false, doneWeight: null };
       const series = {};
       for (const s of res) if (s.length) series[s[0].entity_id] = s;
       const st = series[this._e.stage] || [];
@@ -384,6 +393,14 @@
       const door = series[this._e.door];
       if (door && out.lastDone) {
         out.doorOpenAfterDone = door.some((pt) => pt.state === 'on' && Date.parse(pt.last_changed) > out.lastDone);
+      }
+      // weight as it was when the last cycle finished (it resets when the machine powers off)
+      const wt = series[this._e.weight];
+      if (wt && out.lastDone) {
+        for (const pt of wt) {
+          if (Date.parse(pt.last_changed) > out.lastDone + 1000) break;
+          if (!OFFLINE.includes(pt.state)) out.doneWeight = num(pt.state);
+        }
       }
       return out;
     }
@@ -675,6 +692,16 @@
       const rows = [];
       for (const r of this._cfg.rows) {
         if (r === 'program' && m.prog) rows.push(['程序', m.prog]);
+        if (r === 'weight') {
+          const fmt = this._cfg.weight_unit ? (v) => `${v} ${this._cfg.weight_unit}` : this._p.weightFormat;
+          let w = null;
+          if (m.running && this._p.weighStages.includes(m.stage)) rows.push(['衣物重量', '称重中']);
+          else {
+            if (m.running || this._p.done.includes(m.stage) || m.isAfter) w = num(this._v('weight'));
+            else if (m.done) w = (this._hist || {}).doneWeight;
+            if (w) rows.push(['衣物重量', fmt(w)]);
+          }
+        }
         if (r === 'settings') {
           if (washer) {
             const t = num(this._v('temp')), s = num(this._v('spin'));
